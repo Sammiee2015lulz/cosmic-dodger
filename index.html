@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cosmic Dodger</title>
+<style>
+body { margin:0; background:#000; color:#0ff; font-family: 'Courier New', monospace; overflow:hidden; }
+canvas { display:block; margin:0 auto; background:radial-gradient(#001122, #000); }
+#ui { position:absolute; top:10px; left:10px; font-size:20px; text-shadow:0 0 5px #0ff; }
+#start { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; }
+button { background:#0ff; color:#000; border:none; padding:15px 30px; font-size:24px; cursor:pointer; font-family:inherit; border-radius:5px; }
+button:hover { background:#fff; }
+</style>
+</head>
+<body>
+<div id="ui">Score: <span id="score">0</span> | Lives: <span id="lives">3</span></div>
+<div id="start">
+<h1>COSMIC DODGER</h1>
+<p>Dodge the meteors! Arrow keys or mouse to move.</p>
+<button onclick="startGame()">START</button>
+</div>
+<canvas id="game" width="800" height="600"></canvas>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let score = 0, lives = 3, gameRunning = false;
+let player = { x: 400, y: 500, w: 40, h: 30, speed: 5 };
+let meteors = [];
+let stars = [];
+let keys = {};
+document.addEventListener('keydown', e => keys[e.key] = true);
+document.addEventListener('keyup', e => keys[e.key] = false);
+canvas.addEventListener('mousemove', e => {
+  if (!gameRunning) return;
+  const rect = canvas.getBoundingClientRect();
+  player.x = e.clientX - rect.left - player.w/2;
+  player.x = Math.max(0, Math.min(canvas.width - player.w, player.x));
+});
+function startGame() {
+  document.getElementById('start').style.display = 'none';
+  score = 0; lives = 3; meteors = []; stars = [];
+  gameRunning = true;
+  gameLoop();
+}
+function spawnMeteor() {
+  meteors.push({
+    x: Math.random() * (canvas.width - 30),
+    y: -30,
+    w: 20 + Math.random()*20,
+    h: 20 + Math.random()*20,
+    speed: 2 + Math.random()*3 + score/100
+  });
+}
+function spawnStar() {
+  if (Math.random() < 0.3) {
+    stars.push({
+      x: Math.random() * (canvas.width - 15),
+      y: -15,
+      size: 10,
+      speed: 1.5 + Math.random()*2
+    });
+  }
+}
+function update() {
+  if (keys['ArrowLeft'] || keys['a']) player.x -= player.speed;
+  if (keys['ArrowRight'] || keys['d']) player.x += player.speed;
+  player.x = Math.max(0, Math.min(canvas.width - player.w, player.x));
+  if (Math.random() < 0.05) spawnMeteor();
+  if (Math.random() < 0.02) spawnStar();
+  meteors.forEach((m, i) => {
+    m.y += m.speed;
+    if (m.y > canvas.height) meteors.splice(i, 1);
+    if (player.x < m.x + m.w && player.x + player.w > m.x && player.y < m.y + m.h && player.y + player.h > m.y) {
+      lives--;
+      meteors.splice(i, 1);
+      if (lives <= 0) endGame();
+    }
+  });
+  stars.forEach((s, i) => {
+    s.y += s.speed;
+    if (s.y > canvas.height) stars.splice(i, 1);
+    if (player.x < s.x + s.size && player.x + player.w > s.x && player.y < s.y + s.size && player.y + player.h > s.y) {
+      score += 10;
+      stars.splice(i, 1);
+    }
+  });
+  score += 0.1; // survival points
+  document.getElementById('score').textContent = Math.floor(score);
+  document.getElementById('lives').textContent = lives;
+}
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  // stars background
+  for (let i = 0; i < 50; i++) {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(Math.random()*canvas.width, Math.random()*canvas.height, 1, 1);
+  }
+  // player (simple triangle ship)
+  ctx.fillStyle = '#0ff';
+  ctx.beginPath();
+  ctx.moveTo(player.x + player.w/2, player.y);
+  ctx.lineTo(player.x, player.y + player.h);
+  ctx.lineTo(player.x + player.w, player.y + player.h);
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.stroke();
+  // meteors
+  meteors.forEach(m => {
+    ctx.fillStyle = '#f80';
+    ctx.beginPath();
+    ctx.arc(m.x + m.w/2, m.y + m.h/2, m.w/2, 0, Math.PI*2);
+    ctx.fill();
+  });
+  // stars
+  stars.forEach(s => {
+    ctx.fillStyle = '#ff0';
+    ctx.beginPath();
+    ctx.arc(s.x + s.size/2, s.y + s.size/2, s.size/2, 0, Math.PI*2);
+    ctx.fill();
+  });
+}
+function gameLoop() {
+  if (!gameRunning) return;
+  update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+function endGame() {
+  gameRunning = false;
+  document.getElementById('start').style.display = 'block';
+  document.getElementById('start').innerHTML = `<h1>GAME OVER</h1><p>Score: ${Math.floor(score)}</p><button onclick="startGame()">PLAY AGAIN</button>`;
+}
+</script>
+</body>
+</html>
